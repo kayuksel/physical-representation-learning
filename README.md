@@ -78,3 +78,22 @@ scripts/run_mpp_param_estimation.sh shear_flow /path/to/MPP_AViT_Ti
 ```
 
 `--dataset_name` should match the corresponding dataset directory name in `THE_WELL_DATA_DIR`. The checkpoint save directory can be controlled via the `CHECKPOINT_DIR` environment variable (defaults to `./checkpoints`).
+
+### 6. Formula world model (frozen formulas, no training)
+
+A world model written as a fixed program of 1102 named numbers in 73 families (spectra, trends within the clip, per-clip equation
+fits, invariants, ...), found once without labels by a program search on simulated systems of The Well: a rewrite of the program was kept only if
+a clip's numbers became more predictable from the previous clip's numbers on held-out trajectories. It has no weights and no checkpoint;
+the same probes as for the other models are trained on its numbers. Code: `physics_jepa/baselines/formula_wm/`
+(`program.py` the formulas, `families.json` their names, `encoder.py` the adapter, `finetuner.py` the finetuner).
+
+```bash
+scripts/active_matter/finetune_formula_wm.sh
+scripts/shear_flow/finetune_formula_wm.sh
+scripts/rayleigh_benard/finetune_formula_wm.sh
+```
+
+The configs (`configs/train_*_formula_wm.yaml`) are copies of the JEPA configs with only `model.objective` changed, so data, crops, resizing,
+input noise (`ft.noise_std`), label normalisation, probe and fine-tuning settings are the same. The adapter keeps every second of the 16 context frames,
+moves the channels into the program's layout and resamples each frame to 128 x 128; the numbers are standardised with training-split statistics
+before the probe. `python tests/test_formula_wm.py` checks the program against stored reference numbers.
